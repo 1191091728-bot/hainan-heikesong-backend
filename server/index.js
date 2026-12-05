@@ -181,15 +181,15 @@ function setBotCount(room, count) {
 }
 
 app.post('/api/rooms', (req, res) => {
-  const capacity = Number(req.body.capacity);
+  const capacity = Number(req.body?.capacity);
   if (!validCapacity(capacity)) throw new Error('房间人数请选择 3、4 或 5 人。');
   let code;
   do code = randomBytes(3).toString('hex').toUpperCase(); while (rooms.has(code));
-  const room = { code, capacity, theme: String(req.body.theme ?? '').trim().slice(0, 40), players: [], photos: [],
+  const room = { code, capacity, theme: String(req.body?.theme ?? '').trim().slice(0, 40), players: [], photos: [],
     logs: [], status: 'lobby', version: 0, actions: {} };
-  const host = identity(room, req.body.name);
+  const host = identity(room, req.body?.name);
   room.host = host.id;
-  setBotCount(room, req.body.botCount ?? 0);
+  setBotCount(room, req.body?.botCount ?? 0);
   rooms.set(code, room);
   save(room);
   res.status(201).json(credentials(room, host));
@@ -205,7 +205,7 @@ app.post('/api/rooms/:code/join', (req, res) => {
   if (!room) return res.status(404).json({ error: '找不到该房间，请检查房间码。' });
   if (room.game) throw new Error('本局已开场，请等下次开局。');
   if (room.players.length >= room.capacity) throw new Error('房间已满。');
-  const player = identity(room, req.body.name);
+  const player = identity(room, req.body?.name);
   changed(room);
   res.status(201).json(credentials(room, player));
 });
@@ -226,7 +226,15 @@ app.get('/api/rooms/:code/media/:photo', access, (req, res) => {
 
 const activeUploads = new Set();
 
-app.post('/api/rooms/:code/photos', access, requireHost, upload.array('photos', 80), async (req, res) => {
+function uploadError(error, _req, res, next) {
+  if (error?.code === 'LIMIT_FILE_SIZE') return res.status(400).json({ error: '单张照片不能超过 14MB。' });
+  if (error?.code === 'LIMIT_FILE_COUNT' || error?.code === 'LIMIT_UNEXPECTED_FILE') {
+    return res.status(400).json({ error: '每批最多上传 80 张照片。' });
+  }
+  next(error);
+}
+
+app.post('/api/rooms/:code/photos', access, requireHost, upload.array('photos', 80), uploadError, async (req, res) => {
   const room = req.room;
   let locked = false;
   try {
@@ -282,8 +290,8 @@ app.patch('/api/rooms/:code/photos/:photo', access, requireHost, (req, res) => {
   if (!photo) return res.sendStatus(404);
   const previousTags = availableTags(photo);
   const excluded = Boolean(photo.excluded);
-  if (typeof req.body.excluded === 'boolean') photo.excluded = req.body.excluded;
-  if (req.body.tags && typeof req.body.tags === 'object') photo.manual = manualTags(req.body.tags);
+  if (typeof req.body?.excluded === 'boolean') photo.excluded = req.body.excluded;
+  if (req.body?.tags && typeof req.body.tags === 'object') photo.manual = manualTags(req.body.tags);
   if (excluded !== Boolean(photo.excluded) || JSON.stringify(previousTags) !== JSON.stringify(availableTags(photo))) invalidateDeck(req.room);
   changed(req.room);
   res.json(photoView(req.room, photo));
@@ -530,7 +538,10 @@ if (existsSync(join(dist, 'index.html'))) {
   app.get('/', (_req, res) => res.sendFile(join(dist, 'index.html')));
 }
 
-app.use((error, _req, res, _next) => res.status(400).json({ error: error.message }));
+app.use((error, _req, res, _next) => {
+  if (res.headersSent) return;
+  res.status(400).json({ error: error.message });
+});
 
 for (const room of rooms.values()) {
   if (resumeRedPacketTurn(room.game)) changed(room);

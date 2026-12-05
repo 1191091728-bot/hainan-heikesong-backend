@@ -21,6 +21,16 @@ npm run dev        # watch 模式
 
 需要 Node.js >= 24（使用内置 `node:sqlite`）。
 
+## 环境变量
+
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `PORT` | `3000` | HTTP / WebSocket 监听端口 |
+| `MEMORY_DATA_DIR` | `./data` | 房间数据库、照片与日志的存放目录 |
+| `MEMORY_PYTHON` | 自动探测 | 视觉识别用的 Python 解释器路径 |
+| `MEMORY_SIGLIP_MODEL` | `google/siglip2-base-patch16-224` | 语义模型（本地目录或 HF 模型名） |
+| `MEMORY_DINO_MODEL` | `facebook/dinov2-small` | 视觉特征模型（本地目录或 HF 模型名） |
+
 ## 测试
 
 ```bash
